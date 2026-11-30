@@ -1,0 +1,4 @@
+node_modules/
+.env
+sozluk_db_backup.sql
+.claude/
