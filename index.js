@@ -10,6 +10,10 @@ const app = express();
 // URL encoded ve JSON verileri ayrıştırılır; public klasöründeki dosyalar sunulur.
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Geçersiz JSON' });
+  next(err);
+});
 app.use(express.static('public'));
 
 /**
@@ -23,16 +27,19 @@ app.use(session({
 }));
 
 /**
- * @description MySQL veritabanına bağlantı oluşturulur.
+ * @description MySQL bağlantı havuzu oluşturulur.
  */
-const db = mysql.createConnection({
+const db = mysql.createPool({
   host: process.env.DB_HOST,
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
-  database: process.env.DB_NAME
+  database: process.env.DB_NAME,
+  connectionLimit: 10,
+  waitForConnections: true,
+  enableKeepAlive: true
 });
 
-db.connect(err => {
+db.query('SELECT 1', (err) => {
   if (err) console.error('MySQL bağlantısı başarısız:', err);
   else console.log('MySQL bağlantısı başarılı!');
 });
@@ -688,16 +695,28 @@ app.get('/api/word/:word', (req, res) => {
     if (err) return res.status(500).json({ error: 'DB hata (word)' });
     if (wRows.length) return fetchAndRespond(wRows[0]);
 
-    // Kelime yoksa otomatik ekle, ardından boş bir definition oluştur.
-    db.query('INSERT INTO words (word) VALUES (?)', [wordParam], (err2, result) => {
-      if (err2) return res.status(500).json({ error: 'DB hata (insert word)' });
-      const newId = result.insertId;
-      const defQ = 'INSERT INTO definitions (word_id, sense_label, definition_text, example_sentence) VALUES (?, ?, ?, ?)';
-      db.query(defQ, [newId, '1a', '', ''], (err3) => {
-        if (err3) console.error('Boş definition eklenemedi:', err3);
-        fetchAndRespond({ id: newId, word: wordParam, origin: null, frequency_tags: null, audio_url: null });
-      });
-    });
+    // Bot koruması: yalnızca harf (Türkçe dahil), max 40 karakter; definitions'da ":KELIME" geçiyor olmalı.
+    const onlyLetters = /^[a-zA-ZçÇğĞıİöÖşŞüÜ]+$/.test(wordParam) && wordParam.length <= 40;
+    if (!onlyLetters) return res.status(404).json({ error: 'Kelime bulunamadı' });
+
+    db.query(
+      'SELECT 1 FROM definitions WHERE definition_text LIKE ? LIMIT 1',
+      [`%:${wordParam}%`],
+      (errRef, refRows) => {
+        if (errRef) return res.status(500).json({ error: 'DB hata (ref check)' });
+        if (!refRows.length) return res.status(404).json({ error: 'Kelime bulunamadı' });
+
+        db.query('INSERT INTO words (word) VALUES (?)', [wordParam], (err2, result) => {
+          if (err2) return res.status(500).json({ error: 'DB hata (insert word)' });
+          const newId = result.insertId;
+          const defQ = 'INSERT INTO definitions (word_id, sense_label, definition_text, example_sentence) VALUES (?, ?, ?, ?)';
+          db.query(defQ, [newId, '1a', '', ''], (err3) => {
+            if (err3) console.error('Boş definition eklenemedi:', err3);
+            fetchAndRespond({ id: newId, word: wordParam, origin: null, frequency_tags: null, audio_url: null });
+          });
+        });
+      }
+    );
   });
 });
 
