@@ -751,6 +751,8 @@ app.get('/words-by-letter', (req, res) => {
    Sunucuyu Başlatma
 =============================== */
 
+require('./staging-routes')(app, db, checkAdmin);
+
 /**
  * @description Sunucuyu belirtilen port üzerinde başlatır.
  */

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Onay Bekleyenler - Admin</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f4f4f4; color: #333; }
+    header { background: #1b1b1b; color: #fff; padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    header h1 { font-size: 1.1rem; margin: 0; flex: 1; }
+    header a { color: #ddd; text-decoration: none; font-size: .9rem; }
+    header a:hover { color: #fff; }
+    .bar { max-width: 1000px; margin: 20px auto 0; padding: 0 16px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .stat { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 6px 12px; font-size: .85rem; }
+    .stat b { font-size: 1rem; }
+    .bar input[type=text] { flex: 1; min-width: 180px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: .95rem; }
+    .bar select { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+    main { max-width: 1000px; margin: 16px auto 60px; padding: 0 16px; }
+    .card { background: #fff; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 18px; overflow: hidden; }
+    .card-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: #001f5b; color: #fff; flex-wrap: wrap; }
+    .card-head input { font-size: 1.15rem; font-weight: bold; padding: 4px 8px; border: 1px solid transparent; border-radius: 4px; background: rgba(255,255,255,.12); color: #fff; min-width: 0; flex: 1; }
+    .card-head input:focus { outline: none; border-color: #fff; background: rgba(255,255,255,.2); }
+    .card-head .hint { font-size: .75rem; opacity: .75; }
+    .group { padding: 14px 16px; border-top: 1px solid #eee; }
+    .group-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+    .group-top input.label { width: 64px; padding: 5px; font-weight: bold; text-align: center; border: 1px solid #bbb; border-radius: 4px; }
+    .group-top select { padding: 5px; border: 1px solid #bbb; border-radius: 4px; }
+    .group-top .spacer { flex: 1; }
+    .row-title { font-size: .78rem; text-transform: uppercase; color: #888; margin: 8px 0 4px; letter-spacing: .03em; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 14px; border: 1px solid #c7d2e8; background: #eef2fb; font-size: .9rem; cursor: pointer; user-select: none; }
+    .chip.ant { border-color: #ecc4cb; background: #fdeef0; }
+    .chip.off { background: #fff; border-color: #ddd; color: #aaa; text-decoration: line-through; }
+    .chip input { display: none; }
+    .add { margin-top: 8px; width: 100%; padding: 6px 8px; border: 1px dashed #bbb; border-radius: 4px; font-size: .85rem; }
+    button { cursor: pointer; border: none; border-radius: 4px; padding: 7px 14px; font-size: .88rem; }
+    .btn-ok { background: #1f7a3a; color: #fff; }
+    .btn-ok:hover { background: #17602d; }
+    .btn-del { background: #fff; color: #b3261e; border: 1px solid #e3b5b1; }
+    .btn-del:hover { background: #fdeceb; }
+    .btn-word-del { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.5); font-size: .8rem; }
+    .btn-word-del:hover { background: rgba(255,255,255,.15); }
+    .msg { font-size: .85rem; margin-left: 6px; }
+    .msg.err { color: #b3261e; }
+    .done { opacity: .45; pointer-events: none; }
+    .pager { display: flex; justify-content: center; align-items: center; gap: 12px; margin: 24px 0; }
+    .pager button { background: #333; color: #fff; }
+    .pager button:disabled { background: #bbb; cursor: default; }
+    .empty, .login { text-align: center; padding: 40px; background: #fff; border: 1px solid #ddd; border-radius: 6px; }
+    .help { background: #fffbea; border: 1px solid #eedc9a; border-radius: 6px; padding: 10px 14px; font-size: .85rem; line-height: 1.5; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Onay Bekleyenler</h1>
+    <a href="/admin.html">← Admin Paneli</a>
+    <a href="/">Siteye Git</a>
+    <a href="/admin/logout">Çıkış</a>
+  </header>
+
+  <div class="bar">
+    <span class="stat">Bekleyen: <b id="stPending">–</b></span>
+    <span class="stat">Onaylanan: <b id="stApproved">–</b></span>
+    <span class="stat">Silinen: <b id="stRejected">–</b></span>
+    <input type="text" id="search" placeholder="Kelime ara (başlangıcına göre)..." />
+    <select id="statusSel">
+      <option value="pending">Bekleyenler</option>
+      <option value="rejected">Silinenler</option>
+      <option value="approved">Onaylananlar</option>
+    </select>
+  </div>
+
+  <main>
+    <div class="help">
+      Kelimeye tıklayıp başlığı düzeltebilirsin. Etiketi (ör. <b>4a → 3b</b>) değiştirebilirsin.
+      Yanlış eş/zıt anlamlıya <b>tıkla</b>, üstü çizilir ve kaydedilmez. Eksik olanı alttaki kutuya virgülle yaz.
+      <b>Onayla</b> dediğinde anlam sözlüğe tanımı boş olarak eklenir, tanımı sonra admin-edit'ten yazarsın.
+    </div>
+    <div id="list"></div>
+    <div class="pager">
+      <button id="prev">◀ Önceki</button>
+      <span id="pageInfo"></span>
+      <button id="next">Sonraki ▶</button>
+    </div>
+  </main>
+
+<script>
+  const POS = ['isim', 'fiil', 'sıfat', 'zarf', 'zamir', 'edat', 'bağlaç', 'ünlem'];
+  let page = 1, totalPages = 1, status = 'pending', q = '';
+
+  const el = (tag, props = {}, ...children) => {
+    const e = document.createElement(tag);
+    Object.assign(e, props);
+    children.forEach(c => e.append(c));
+    return e;
+  };
+
+  async function load() {
+    const list = document.getElementById('list');
+    list.textContent = 'Yükleniyor...';
+    const res = await fetch(`/admin/staging?status=${status}&page=${page}&q=${encodeURIComponent(q)}`);
+    if (res.status === 403) {
+      list.innerHTML = '';
+      list.append(el('div', { className: 'login' }, 'Önce giriş yapmalısın. ',
+        el('a', { href: '/admin/login', textContent: 'Admin girişi' })));
+      return;
+    }
+    const data = await res.json();
+    totalPages = data.totalPages;
+    document.getElementById('stPending').textContent = data.stats.pending || 0;
+    document.getElementById('stApproved').textContent = data.stats.approved || 0;
+    document.getElementById('stRejected').textContent = data.stats.rejected || 0;
+    document.getElementById('pageInfo').textContent = `Sayfa ${data.page} / ${data.totalPages}  (${data.totalWords} kelime)`;
+    document.getElementById('prev').disabled = page <= 1;
+    document.getElementById('next').disabled = page >= totalPages;
+
+    list.innerHTML = '';
+    if (!data.words.length) {
+      list.append(el('div', { className: 'empty', textContent: 'Bu listede kelime yok.' }));
+      return;
+    }
+    data.words.forEach(w => list.append(renderCard(w)));
+    window.scrollTo(0, 0);
+  }
+
+  function renderCard(w) {
+    const card = el('div', { className: 'card' });
+    const wordInput = el('input', { value: w.word, title: 'Başlık kelimesini düzeltebilirsin' });
+    const head = el('div', { className: 'card-head' }, wordInput);
+    if (status === 'pending') {
+      head.append(el('span', { className: 'hint', textContent: `${w.groups.length} grup` }));
+      const delAll = el('button', { className: 'btn-word-del', textContent: 'Tüm kelimeyi sil' });
+      delAll.onclick = async () => {
+        if (!confirm(`"${w.word}" kelimesinin bekleyen tüm grupları silinsin mi?`)) return;
+        await post('/admin/staging/reject-word', { word: w.word });
+        card.remove();
+        afterChange();
+      };
+      head.append(delAll);
+    }
+    card.append(head);
+    w.groups.forEach(g => card.append(renderGroup(g, wordInput, card)));
+    return card;
+  }
+
+  function chip(text, cls) {
+    const c = el('label', { className: 'chip ' + cls, textContent: text });
+    c.dataset.value = text;
+    c.onclick = e => { e.preventDefault(); c.classList.toggle('off'); };
+    return c;
+  }
+
+  function renderGroup(g, wordInput, card) {
+    const box = el('div', { className: 'group' });
+    const label = el('input', { className: 'label', value: g.sense_label || '1a', title: 'Anlam etiketi' });
+    const pos = el('select');
+    const posList = POS.includes(g.part_of_speech) ? POS : [g.part_of_speech, ...POS];
+    posList.forEach(p => pos.append(el('option', { value: p, textContent: p, selected: p === g.part_of_speech })));
+    const msg = el('span', { className: 'msg' });
+    const top = el('div', { className: 'group-top' }, label, pos, msg, el('span', { className: 'spacer' }));
+
+    const synBox = el('div', { className: 'chips' });
+    g.synonyms.forEach(s => synBox.append(chip(s, 'syn')));
+    const antBox = el('div', { className: 'chips' });
+    g.antonyms.forEach(a => antBox.append(chip(a, 'ant')));
+    const addSyn = el('input', { className: 'add', placeholder: 'Başka eş anlamlı ekle (virgülle ayır)' });
+    const addAnt = el('input', { className: 'add', placeholder: 'Başka zıt anlamlı ekle (virgülle ayır)' });
+
+    if (status === 'pending') {
+      const ok = el('button', { className: 'btn-ok', textContent: 'Onayla' });
+      const del = el('button', { className: 'btn-del', textContent: 'Sil' });
+      ok.onclick = async () => {
+        const pick = box => [...box.querySelectorAll('.chip:not(.off)')].map(c => c.dataset.value);
+        const extra = inp => inp.value.split(',').map(s => s.trim()).filter(Boolean);
+        const body = {
+          word: wordInput.value,
+          sense_label: label.value,
+          part_of_speech: pos.value,
+          synonyms: [...pick(synBox), ...extra(addSyn)],
+          antonyms: [...pick(antBox), ...extra(addAnt)]
+        };
+        const r = await post(`/admin/staging/${g.id}/approve`, body);
+        if (r.ok) { finish(box, card, 'Onaylandı ✓'); }
+        else { msg.className = 'msg err'; msg.textContent = r.data.error || 'Hata'; }
+      };
+      del.onclick = async () => {
+        const r = await post(`/admin/staging/${g.id}/reject`, {});
+        if (r.ok) finish(box, card, 'Silindi');
+      };
+      top.append(del, ok);
+    } else if (status === 'rejected') {
+      const back = el('button', { className: 'btn-del', textContent: 'Geri al' });
+      back.onclick = async () => { await post(`/admin/staging/${g.id}/restore`, {}); finish(box, card, 'Geri alındı'); };
+      top.append(back);
+    }
+
+    box.append(top, el('div', { className: 'row-title', textContent: 'Eş anlamlılar' }), synBox);
+    if (status === 'pending') box.append(addSyn);
+    box.append(el('div', { className: 'row-title', textContent: 'Zıt anlamlılar' }), antBox);
+    if (status === 'pending') box.append(addAnt);
+    return box;
+  }
+
+  function finish(box, card, text) {
+    box.classList.add('done');
+    box.querySelector('.msg').textContent = text;
+    setTimeout(() => {
+      box.remove();
+      if (!card.querySelector('.group')) card.remove();
+      afterChange();
+    }, 600);
+  }
+
+  function afterChange() {
+    if (!document.querySelector('#list .card')) load();
+  }
+
+  async function post(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    return { ok: res.ok, data };
+  }
+
+  document.getElementById('prev').onclick = () => { if (page > 1) { page--; load(); } };
+  document.getElementById('next').onclick = () => { if (page < totalPages) { page++; load(); } };
+  document.getElementById('statusSel').onchange = e => { status = e.target.value; page = 1; load(); };
+  let t;
+  document.getElementById('search').oninput = e => {
+    clearTimeout(t);
+    t = setTimeout(() => { q = e.target.value.trim(); page = 1; load(); }, 300);
+  };
+  load();
+</script>
+</body>
+</html>
