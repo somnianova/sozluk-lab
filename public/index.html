@@ -321,7 +321,7 @@
 <body>
   <!-- Üst kısım: Marka ve arama fonksiyonelliği -->
   <div class="top-bar">
-    <div class="brand">cevrimiciturtce</div>
+    <a href="/" class="brand" style="color:#fff;text-decoration:none;">cevrimiciturtce</a>
     <div class="search-area">
       <input type="text" placeholder="ara" id="searchInput" />
       <button id="searchBtn">Ara</button>
@@ -498,8 +498,34 @@
         searchAll(w);
       });
 
-      // Sayfa yüklendiğinde varsayılan olarak "ruh" kelimesi aranır.
-      searchAll("ruh");
+      // Geri/ileri tuşlarını dinle.
+      window.addEventListener('popstate', () => {
+        const params = new URLSearchParams(location.search);
+        const k = params.get('kelime');
+        const h = params.get('harf');
+        if (h) {
+          fetchWordsByLetter(h, true);
+        } else {
+          const word = k || 'ruh';
+          document.getElementById('searchInput').value = word;
+          searchAll(word, true);
+        }
+      });
+
+      // Sayfa ilk açılışında URL'den kelime/harf oku; yoksa "ruh" yükle.
+      const initParams = new URLSearchParams(location.search);
+      const initHarf = initParams.get('harf');
+      const initKelime = initParams.get('kelime');
+      if (initHarf) {
+        history.replaceState({ harf: initHarf }, '', location.href);
+        fetchWordsByLetter(initHarf, true);
+      } else {
+        const word = initKelime || 'ruh';
+        document.getElementById('searchInput').value = word;
+        history.replaceState({ kelime: word }, '', '/?kelime=' + encodeURIComponent(word));
+        document.title = 'Çevrimiçi Türkçe Sözlük | ' + word;
+        searchAll(word, true);
+      }
     });
 
     /**
@@ -510,7 +536,15 @@
      * @param {string} word - Aranacak kelime.
      * @returns {void}
      */
-    function searchAll(word) {
+    function searchAll(word, skipPush) {
+      if (!skipPush) {
+        const current = new URLSearchParams(location.search).get('kelime');
+        if (current !== word) {
+          history.pushState({ kelime: word }, '', '/?kelime=' + encodeURIComponent(word));
+        }
+        document.title = 'Çevrimiçi Türkçe Sözlük | ' + word;
+      }
+
       // Harf listesi görünüyorsa gizle, kelime içeriğini göster.
       const letterResults = document.getElementById('letterResults');
       letterResults.style.display = 'none';
@@ -863,7 +897,11 @@
      * @param {string} letter - Kelimenin başlaması gereken harf.
      * @returns {void}
      */
-    function fetchWordsByLetter(letter) {
+    function fetchWordsByLetter(letter, skipPush) {
+      if (!skipPush) {
+        history.pushState({ harf: letter }, '', '/?harf=' + encodeURIComponent(letter));
+        document.title = 'Çevrimiçi Türkçe Sözlük | ' + letter.toUpperCase() + ' harfi';
+      }
       fetch('/words-by-letter?letter=' + encodeURIComponent(letter))
         .then(r => r.json())
         .then(data => {
